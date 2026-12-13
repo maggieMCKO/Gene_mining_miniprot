@@ -224,6 +224,9 @@ mine_gene.sh --reference_proteins FILE --reference_alignment FILE \
   --dedup-prefer-intact     [fork] per locus, prefer an intact model
                             (no internal stop / frameshift) >= 90% as long
                             as the longest model, over the best-scoring one
+  --iupac-manual FILE       [fork] TSV gene_id, cds_pos, base, evidence:
+                            bases for heterozygous IUPAC sites (e.g. from
+                            RNA-seq); see scripts/resolve_ambiguity.py
   --download-method M       [fork] datasets (default) or curl: how
                             --ncbi_accession genomes are downloaded; datasets
                             falls back to curl if it is missing or fails
@@ -536,6 +539,7 @@ placement-alignment columns where ≥ 4 references have a residue.
 |---|---|
 | `synth_ready` | ATG start and stop codon in the miniprot CDS; no internal stop, frameshift or in-frame stop; no N or ambiguous base anywhere in the CDS; ≤ 5 reference-core residues missing at either end; no internal gap ≥ 20 aa that no reference shares; all introns canonical (GT/GC…AG) and ≥ 60 bp |
 | `synth_ready_extended` | As above, except the start ATG and/or stop codon lies just outside the alignment. It was found by extending the CDS in frame along the genome by ≤ 10 codons, never through N. The written CDS includes the extension. |
+| `synth_ready_heterozygous` | Set by `scripts/resolve_ambiguity.py` (below): passes every `synth_ready` check except that the CDS has IUPAC two-base codes at heterozygous sites, and at least one of them changes the amino acid. The code is kept there (protein `X`); synonymous sites are resolved. |
 | `asr_usable` | No internal stop, frameshift or in-frame stop, and ≥ 50 % of the reference core covered. Partial models, gaps and Ns are allowed. |
 | `not_usable` | Everything else |
 
@@ -549,16 +553,47 @@ codon, and the CDS is written without it.
 - The established, more general tool for this is AGAT
   `agat_sp_add_start_and_stop.pl --extend`.
 
+**Heterozygous sites** (`scripts/resolve_ambiguity.py`, run after
+`assess_tiers.py`; needs no genome, so it can be rerun on old results).
+Assemblies of diploid individuals often write a heterozygous site as an
+IUPAC code (S = C/G, R = A/G, ...). A model that is otherwise full length
+then fails `synth_ready`, because a synthesis order can't contain "C or G".
+The script recovers these loci; N runs are never recovered.
+- **Eligible:** tier `asr_usable`, every other `synth_ready` check passed,
+  and only two-base codes in the CDS (no N, B, D, H or V).
+- **Synonymous site** (every allele codes the same amino acid): resolved to
+  the allele whose codon the same CDS uses most often for that amino acid.
+  If all sites are synonymous the locus becomes `synth_ready`; the protein
+  is exactly the one the assembly encodes.
+- **Non-synonymous site:** left as the IUPAC code, and the locus becomes
+  `synth_ready_heterozygous`. Choose the allele before synthesis, for
+  example from RNA-seq or from the amino acid most relatives have.
+- **`--iupac-manual FILE`** (a TSV with `gene_id`, `cds_pos`, `base` and
+  `evidence`) sets the base at listed sites, for example from RNA-seq. A
+  locus whose remaining sites are all resolved becomes `synth_ready`.
+- **New columns:** `tier_assess` (the tier from `assess_tiers.py`),
+  `n_iupac_sites`, `n_iupac_nonsyn`, `n_iupac_unresolved` and `iupac_sites`
+  (e.g. `1506:S>C(codon_usage);1708:S(unresolved:L/V)`, positions in the
+  CDS).
+- **Not covered:** loci that would also need an in-frame ATG or stop
+  extension.
+- **`n_X`** now counts every ambiguous amino-acid letter. Biopython
+  translates some codes to `B` (D/N), `Z` (E/Q) or `J` (I/L) rather than `X`.
+- **Tested on 2,003 bird assemblies:** 11 MLXIPL loci were blocked only by
+  heterozygous codes. 2 had only synonymous sites and became `synth_ready`;
+  9 became `synth_ready_heterozygous`, with 15 amino-acid-changing sites
+  between them.
+
 **Sorted output** (`scripts/sort_sequences.py`, run automatically by
 `run_batch.sh`). The tiers and the original `functional_call` are kept in
 separate folders, with flat files. `sorted/README.md` explains each file and
 `sorted/locus_index.tsv` lists every locus with the files it is in.
 - `sorted/<gene_name>/tier/` holds `<gene>.<gene>.{synth_ready,
-  synth_ready_extended, asr_usable, not_usable, all_tiers}.{cds,prot}.fa`
-  (plus `.summary.tsv`).
-  - `synth_ready`, `synth_ready_extended` and `not_usable` are mutually
-    exclusive.
-  - `asr_usable` pools all three usable tiers, with the terminal stop codon
+  synth_ready_extended, synth_ready_heterozygous, asr_usable, not_usable,
+  all_tiers}.{cds,prot}.fa` (plus `.summary.tsv`).
+  - `synth_ready`, `synth_ready_extended`, `synth_ready_heterozygous` and
+    `not_usable` are mutually exclusive.
+  - `asr_usable` pools all four usable tiers, with the terminal stop codon
     removed, ready for a codon alignment.
   - `all_tiers` holds every locus.
 - `sorted/<gene_name>/functional_call_original/` holds

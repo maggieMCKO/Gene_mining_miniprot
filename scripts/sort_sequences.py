@@ -6,7 +6,10 @@ fork's usability tiers and the original pipeline's functional call in separate f
     <outdir>/<group>/tier/                       [fork] usability tiers (scripts/assess_tiers.py)
         <GENE>.<group>.synth_ready.*             tier synth_ready (CDS as predicted, ATG..stop)
         <GENE>.<group>.synth_ready_extended.*    tier synth_ready_extended (CDS incl. the in-frame extension)
-        <GENE>.<group>.asr_usable.*              POOLED: synth_ready + synth_ready_extended + asr_usable;
+        <GENE>.<group>.synth_ready_heterozygous.*  tier synth_ready_heterozygous (full length, IUPAC code
+                                                 kept at amino-acid-changing heterozygous sites)
+        <GENE>.<group>.asr_usable.*              POOLED: synth_ready + synth_ready_extended +
+                                                 synth_ready_heterozygous + asr_usable;
                                                  terminal stop codon removed (for HyPhy/FastML)
         <GENE>.<group>.not_usable.*              tier not_usable
         <GENE>.<group>.all_tiers.*               every locus, regardless of tier
@@ -34,11 +37,13 @@ from Bio import SeqIO
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 
-TIERS = ["synth_ready", "synth_ready_extended", "asr_usable", "not_usable", "all_tiers"]
+TIERS = ["synth_ready", "synth_ready_extended", "synth_ready_heterozygous", "asr_usable", "not_usable",
+         "all_tiers"]
 # which per-locus tiers go into each tier file
 TIER_MEMBERS = {"synth_ready": {"synth_ready"},
                 "synth_ready_extended": {"synth_ready_extended"},
-                "asr_usable": {"asr_usable", "synth_ready", "synth_ready_extended"},
+                "synth_ready_heterozygous": {"synth_ready_heterozygous"},
+                "asr_usable": {"asr_usable", "synth_ready", "synth_ready_extended", "synth_ready_heterozygous"},
                 "not_usable": {"not_usable"},
                 "all_tiers": None}  # None = every locus
 
@@ -171,8 +176,10 @@ def write_readme(outdir, gene, counts, have_tiers, calls):
     lines += ["", "## Which files overlap", ""]
     if have_tiers:
         lines += ["**`tier/`:**", "",
-                  "- `synth_ready`, `synth_ready_extended` and `not_usable` are **mutually exclusive**.",
-                  "- `asr_usable` is **pooled**. It holds all of `synth_ready` and all of `synth_ready_extended`, "
+                  "- `synth_ready`, `synth_ready_extended`, `synth_ready_heterozygous` and `not_usable` are "
+                  "**mutually exclusive**.",
+                  "- `asr_usable` is **pooled**. It holds all of `synth_ready`, `synth_ready_extended` and "
+                  "`synth_ready_heterozygous`, "
                   "plus the partial models that pass the ASR checks: no internal stop or frameshift, and ≥ 50% "
                   "of the reference core covered. Its CDS have the terminal stop codon removed, for codon "
                   "alignment.",
@@ -182,6 +189,7 @@ def write_readme(outdir, gene, counts, have_tiers, calls):
                   "| Locus tier | Files it is in |", "|---|---|",
                   "| `synth_ready` | `synth_ready`, `asr_usable`, `all_tiers` |",
                   "| `synth_ready_extended` | `synth_ready_extended`, `asr_usable`, `all_tiers` |",
+                  "| `synth_ready_heterozygous` | `synth_ready_heterozygous`, `asr_usable`, `all_tiers` |",
                   "| `asr_usable` (partial) | `asr_usable`, `all_tiers` |",
                   "| `not_usable` | `not_usable`, `all_tiers` |", ""]
     lines += ["**`functional_call_original/`:** the files are mutually exclusive, one per `functional_call`.", "",
@@ -192,6 +200,11 @@ def write_readme(outdir, gene, counts, have_tiers, calls):
               "any). `asr_usable` CDS do not.",
               "- **Extension:** in `tier/`, `synth_ready_extended` CDS include the in-frame extension. "
               "`functional_call_original/` has miniprot's unextended model.",
+              "- **Heterozygous sites** (`scripts/resolve_ambiguity.py`): in `tier/`, IUPAC two-base codes at "
+              "synonymous sites are resolved to the codon the same CDS uses most (or a `--iupac-manual` base); "
+              "codes at amino-acid-changing sites stay in `synth_ready_heterozygous` (protein `X`). Every "
+              "change is listed in the summary column `iupac_sites`. `functional_call_original/` keeps the "
+              "assembly's codes.",
               "- **Proteins:** each is the translation of its CDS up to the first stop codon, so a broken model "
               "has a short protein.", "",
               "## locus_index.tsv", "",

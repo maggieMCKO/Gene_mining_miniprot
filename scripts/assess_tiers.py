@@ -151,7 +151,7 @@ def main():
             if not (intr[:2] in ("GT", "GC") and intr[-2:] == "AG"):
                 noncanon += 1
 
-        n_X = prot.count("X")
+        n_X = sum(c in "XBZJ" for c in prot)   # Biopython gives B (D/N), Z (E/Q), J (I/L) for some codes
         n_amb = sum(ch not in "ACGT" for ch in seq)   # an N can hide in a synonymous codon (CTN = L)
         intact = int(s["internal_stops"]) == 0 and int(s["gff_frameshift"]) == 0 \
             and int(s["gff_stopcodon"]) == 0

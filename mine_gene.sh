@@ -50,6 +50,9 @@
 #   --download-method M            [fork] datasets (default; NCBI Datasets CLI, falls back
 #                                   to curl if it is missing or fails) or curl (original
 #                                   FTP download)
+#   --iupac-manual FILE            [fork] TSV gene_id, cds_pos, base, evidence: bases for
+#                                   heterozygous IUPAC sites (e.g. from RNA-seq), see
+#                                   scripts/resolve_ambiguity.py
 #   --clean-tmp                    delete tmp/ and the genome index when done
 #   --skip-permissive-pass         run only the fast, default-settings miniprot
 #                                   pass. Faster, but will miss a secondary
@@ -90,6 +93,7 @@ MINIPROT_ARGS=""
 DEDUP_PREFER_INTACT=0
 COMPLETE_FRAC=0.8
 DOWNLOAD_METHOD=datasets
+IUPAC_MANUAL=""
 CLEAN_TMP=0
 SKIP_PERMISSIVE_PASS=0
 
@@ -114,6 +118,7 @@ while [[ $# -gt 0 ]]; do
         --complete-frac) COMPLETE_FRAC="$2"; shift 2 ;;
         --clean-tmp) CLEAN_TMP=1; shift 1 ;;
         --download-method) DOWNLOAD_METHOD="$2"; shift 2 ;;
+        --iupac-manual) IUPAC_MANUAL="$2"; shift 2 ;;
         --skip-permissive-pass) SKIP_PERMISSIVE_PASS=1; shift 1 ;;
         -h|--help) usage ;;
         *) echo "Unknown option: $1" >&2; usage ;;
@@ -268,6 +273,10 @@ python3 "${SCRIPT_DIR}/scripts/finalize_report.py" \
 log "Assigning usability tiers (synth_ready / synth_ready_extended / asr_usable / not_usable)"
 python3 "${SCRIPT_DIR}/scripts/assess_tiers.py" \
     "$SPDIR" "${SPDIR}/${LABEL}.${GENE_NAME}" "$GENOME_FA" "$REFERENCE_PROTEINS"
+
+log "Resolving heterozygous IUPAC sites in otherwise synth-ready loci"
+python3 "${SCRIPT_DIR}/scripts/resolve_ambiguity.py" "${SPDIR}/${LABEL}.${GENE_NAME}" \
+    ${IUPAC_MANUAL:+--manual "$IUPAC_MANUAL"}
 
 if [[ "$CLEAN_TMP" -eq 1 ]]; then
     log "Cleaning up tmp/ (genome index is kept in genomes_cache/ for reuse across genes)"

@@ -30,8 +30,15 @@ Changes relative to MaximePolicarpo/Gene_mining_miniprot @ 2ec3b67.
 - `annotate_family.sh` (+ `scripts/genome_taxonomy.py`, `scripts/clootl_family.R`,
   `scripts/annotate_family.py`, `environment_family.yml`): optional, birds only. It adds the clootl (AVES
   tree, eBird/Clements) order and family to the batch tables.
+- `scripts/resolve_ambiguity.py` (run by `mine_gene.sh` after `assess_tiers.py`; option `--iupac-manual`):
+  recovers otherwise full-length loci held back by heterozygous IUPAC codes. Loci with only synonymous
+  sites are resolved by within-CDS codon usage and become `synth_ready`. Loci with an amino-acid-changing
+  site go to the new tier `synth_ready_heterozygous`, which `sort_sequences.py` writes and pools into
+  `asr_usable`. New summary columns: `tier_assess`, `n_iupac_sites`, `n_iupac_nonsyn`,
+  `n_iupac_unresolved` and `iupac_sites`.
 
 ### Changed
+- `assess_tiers.py`: `n_X` counts B, Z and J as well as X; Biopython gives these for some ambiguity codes.
 - Genome download (`scripts/download_genome.sh`, `mine_gene.sh --download-method`): the default is now the
   NCBI Datasets CLI (`datasets`). The original curl/FTP method is a fallback, used automatically if
   `datasets` is missing or fails, or chosen with `--download-method curl`.
