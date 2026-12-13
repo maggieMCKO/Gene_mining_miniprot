@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build_tree.sh - protein alignment + ML tree + combined NEXUS for candidate sets produced by
-# mine_gene.sh / run_batch.sh (e.g. sorted/<gene>/synth_ready/*.prot.fa), together with the
+# mine_gene.sh / run_batch.sh (e.g. sorted/<gene>/tier/<gene>.<gene>.synth_ready.prot.fa), together with the
 # reference proteins.
 #
 #   1. prepare_tree_input.py: pool sets, tree-safe names (name_map.tsv), drop cross-set duplicates

@@ -348,8 +348,12 @@ OUTDIR/
 │
 ├── all_species_<gene_name>_summary.tsv  # written by run_batch.sh
 └── sorted/                              # [fork] written by run_batch.sh / scripts/sort_sequences.py
-    ├── <gene_name>/  {functional_complete, pseudogene, synth_ready, synth_ready_extended, asr_usable}/
-    └── suspect/      {same}/            # OUTGROUP_SUSPECT / AMBIGUOUS placements
+    ├── README.md, locus_index.tsv       # what each file holds; every locus -> its files
+    ├── <gene_name>/
+    │   ├── tier/                        # [fork] synth_ready, synth_ready_extended, asr_usable (pooled),
+    │   │                                #        not_usable, all_tiers  (flat .cds.fa/.prot.fa/.summary.tsv)
+    │   └── functional_call_original/    # original call: functional_complete, functional_partial, pseudogene
+    └── suspect/      {same}             # OUTGROUP_SUSPECT / AMBIGUOUS placements
 ```
 
 `summary.tsv` columns: `gene_id, mrna_id, species, accession, chrom, start,
@@ -508,13 +512,22 @@ codon, and the CDS is written without it.
   `agat_sp_add_start_and_stop.pl --extend`.
 
 **Sorted output** (`scripts/sort_sequences.py`, run automatically by
-`run_batch.sh`): `sorted/<gene_name>/synth_ready/`,
-`sorted/<gene_name>/synth_ready_extended/` and
-`sorted/<gene_name>/asr_usable/`.
-- The `asr_usable/` folder pools all three usable tiers, with the terminal
-  stop codon removed, ready for a codon alignment.
-- `sorted/suspect/` has the same subfolders for loci the tree did not place
-  in the target clade.
+`run_batch.sh`). The tiers and the original `functional_call` are kept in
+separate folders, with flat files. `sorted/README.md` explains each file and
+`sorted/locus_index.tsv` lists every locus with the files it is in.
+- `sorted/<gene_name>/tier/` holds `<gene>.<gene>.{synth_ready,
+  synth_ready_extended, asr_usable, not_usable, all_tiers}.{cds,prot}.fa`
+  (plus `.summary.tsv`).
+  - `synth_ready`, `synth_ready_extended` and `not_usable` are mutually
+    exclusive.
+  - `asr_usable` pools all three usable tiers, with the terminal stop codon
+    removed, ready for a codon alignment.
+  - `all_tiers` holds every locus.
+- `sorted/<gene_name>/functional_call_original/` holds
+  `functional_complete`, `functional_partial` and `pseudogene`. This is the
+  original pipeline's call, mutually exclusive.
+- `sorted/suspect/` has the same layout for loci the tree did not place in
+  the target clade.
 
 ### Effect (MLXIPL, 46 bird genomes, best locus per genome)
 
@@ -539,8 +552,8 @@ IQ-TREE and Biopython.
 ```bash
 conda env create -f environment_tree.yml && conda activate gene_miner_tree_env
 bash build_tree.sh --reference_proteins REF.prot \
-    --set SET1=OUTDIR1/sorted/GENE/synth_ready/GENE.GENE.synth_ready.prot.fa \
-    --set SET2=OUTDIR2/sorted/GENE/synth_ready/GENE.GENE.synth_ready.prot.fa \
+    --set SET1=OUTDIR1/sorted/GENE/tier/GENE.GENE.synth_ready.prot.fa \
+    --set SET2=OUTDIR2/sorted/GENE/tier/GENE.GENE.synth_ready.prot.fa \
     -o tree_out/ --prefix GENE -t 8
 ```
 

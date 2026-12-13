@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pool candidate protein sets (e.g. sorted/<gene>/synth_ready/*.prot.fa from one or more runs) and the
+Pool candidate protein sets (e.g. sorted/<gene>/tier/<gene>.<gene>.synth_ready.prot.fa from one or more runs) and the
 reference proteins into tree-ready FASTA files with names that are safe for IQ-TREE, newick and NEXUS
 ([A-Za-z0-9_.] only).
 
