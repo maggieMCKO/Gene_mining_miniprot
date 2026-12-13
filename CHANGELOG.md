@@ -27,5 +27,18 @@ Changes relative to MaximePolicarpo/Gene_mining_miniprot @ 2ec3b67.
   `-o`, and `make_nexus.py --outgroup` writes a bifurcating rooted tree (`[&R]`), verifying that all
   support values stay on the same bipartitions.
 
+- `annotate_family.sh` (+ `scripts/genome_taxonomy.py`, `scripts/clootl_family.R`,
+  `scripts/annotate_family.py`, `environment_family.yml`): optional, birds only. It adds the clootl (AVES
+  tree, eBird/Clements) order and family to the batch tables.
+
+### Changed
+- Genome download (`scripts/download_genome.sh`, `mine_gene.sh --download-method`): the default is now the
+  NCBI Datasets CLI (`datasets`). The original curl/FTP method is a fallback, used automatically if
+  `datasets` is missing or fails, or chosen with `--download-method curl`.
+  - Downloads are integrity-checked (`unzip -t` / `gzip -t`).
+  - The organism taxid is saved to `genomes_cache/<acc>.taxid.txt`.
+  - Species names and FASTA are unchanged: tested on 40 bird assemblies and GCF_000005845.2.
+  - `environment.yml` adds `ncbi-datasets-cli` and `unzip`.
+
 ### Unchanged
-- Default behaviour of every original option and step.
+- Default behaviour of every other original option and step.

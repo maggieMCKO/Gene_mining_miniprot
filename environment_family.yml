@@ -1,0 +1,13 @@
+name: gene_miner_family_env
+# Optional, birds only: tools for annotate_family.sh (NCBI taxonomy + clootl bird family).
+# After creating the env, install clootl from CRAN (it is not on conda):
+#   Rscript -e 'install.packages("clootl", repos="https://cloud.r-project.org")'
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.10
+  - ncbi-datasets-cli
+  - r-base>=4.3
+  - r-rcurl        # clootl dependency; from conda because the CRAN source build can fail to link zlib
+  - r-jsonlite

@@ -13,3 +13,5 @@ dependencies:
   - fasttree
   - seqkit
   - curl
+  - ncbi-datasets-cli   # [fork] default genome download (scripts/download_genome.sh)
+  - unzip

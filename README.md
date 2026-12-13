@@ -31,7 +31,8 @@ conda activate gene_miner_env
 ```
 
 This installs Python 3.10, Biopython, pandas, miniprot, samtools, mafft,
-FastTree, seqkit and curl — everything the pipeline needs, nothing else.
+FastTree, seqkit, curl and (fork) the NCBI Datasets CLI with unzip, which
+covers everything the pipeline needs.
 
 ---
 
@@ -66,8 +67,9 @@ bash mine_gene.sh \
     -t 8
 ```
 
-This downloads the genome straight from NCBI (resolving the FTP path and
-organism name from the accession alone — no separate species flag needed),
+This downloads the genome straight from NCBI (with the NCBI Datasets CLI by
+default, falling back to the FTP site with curl; the organism name is resolved
+from the accession alone — no separate species flag needed),
 mines it, and writes results to
 `results/SI_ADAG/Certhia_brachydactyla.GCA_982554685.1/`.
 
@@ -115,6 +117,17 @@ the genome by hand on the login node first, then point `mine_gene.sh` at the
 local file with `-g` (which never needs internet).
 
 ### Step 1 — on the login node: download the genome
+
+With the NCBI Datasets CLI (in `gene_miner_env`):
+
+```bash
+datasets download genome accession GCF_027791375.1 --include genome --filename GCF_027791375.1.zip
+unzip -p GCF_027791375.1.zip 'ncbi_dataset/data/GCF_027791375.1/*_genomic.fna' > GCF_027791375.1.fa
+mkdir -p results/genomes_cache
+mv GCF_027791375.1.fa results/genomes_cache/
+```
+
+Or from the FTP site:
 
 ```bash
 wget https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/027/791/375/GCF_027791375.1_UM_Iind_1.1/GCF_027791375.1_UM_Iind_1.1_genomic.fna.gz
@@ -211,6 +224,9 @@ mine_gene.sh --reference_proteins FILE --reference_alignment FILE \
   --dedup-prefer-intact     [fork] per locus, prefer an intact model
                             (no internal stop / frameshift) >= 90% as long
                             as the longest model, over the best-scoring one
+  --download-method M       [fork] datasets (default) or curl: how
+                            --ncbi_accession genomes are downloaded; datasets
+                            falls back to curl if it is missing or fails
 ```
 
 ---
@@ -230,11 +246,13 @@ mine_gene.sh --reference_proteins FILE --reference_alignment FILE \
        │              │                                                │
        ▼              │                                                │
   1. download_genome.sh                                                │
-     Resolve the FTP directory straight from the accession (no local   │
-     assembly_summary.txt lookup needed), download + gunzip the        │
-     genome FASTA, and parse the organism name from the assembly       │
-     report. Cached under outdir/genomes_cache/ by accession, shared   │
-     across every gene you later mine against the same genome.         │
+     [fork] Default: NCBI Datasets CLI (`datasets summary` for the     │
+     organism name and taxid, `datasets download` for the FASTA; zip   │
+     integrity tested, 3 tries), falling back to the original method: │
+     resolve the FTP directory from the accession, download + gunzip  │
+     (gzip -t checked) and parse the organism from the assembly report.│
+     Cached under outdir/genomes_cache/ by accession, shared across    │
+     every gene you later mine against the same genome.               │
        └──────────────┬─────────────────────────────────────┬─────────┘
                        ▼
   2. miniprot --index
@@ -471,6 +489,26 @@ the goal of getting two kinds of usable sequence out of every run:
 for codon-based analyses (aBSREL/HyPhy, FastML and other ancestral
 sequence reconstruction), including partial ones.
 
+### Genome download: NCBI Datasets by default
+
+`--download-method` chooses how `--ncbi_accession` genomes are fetched. The
+default is now `datasets`, the NCBI Datasets CLI. `curl` is the original FTP
+method.
+
+- **Why the change:** `datasets` takes the accession directly, for GCA and
+  GCF, instead of scraping the FTP directory listing. It also gives the
+  organism taxid, which the family step uses.
+- **Fallback:** if `datasets` is not installed or fails three times, the
+  script falls back to curl automatically.
+- **Integrity checks:** the zip is tested with `unzip -t`, and curl
+  downloads with `gzip -t`. A truncated download stops the run instead of
+  being mined.
+- **Tested:**
+  - Both methods give a byte-identical FASTA for GCF_000005845.2.
+  - They resolve the same species name and taxid for 40 bird assemblies,
+    including 15 subspecies, so output folder names do not change.
+- `genomes_cache/<accession>.taxid.txt` holds the organism taxid.
+
 ### New options (opt-in; defaults unchanged)
 
 - `--miniprot-args STR` passes extra arguments to both miniprot passes.
@@ -584,3 +622,49 @@ These settings were tuned on one gene. For a new gene, validate first:
    protein out of the reference set.
 2. Check that the `synth_ready` CDS matches RefSeq from ATG to stop.
 
+### Bird order and family from clootl (`annotate_family.sh`, optional, birds only)
+
+This step adds the bird order and family from the R package
+[clootl](https://CRAN.R-project.org/package=clootl) to a `run_batch.sh`
+output. clootl is the AVES tree of life and uses the eBird/Clements
+taxonomy, so the families match the clootl tree. It needs internet and a
+separate env:
+
+```bash
+conda env create -f environment_family.yml && conda activate gene_miner_family_env
+Rscript -e 'install.packages("clootl", repos="https://cloud.r-project.org")'   # not on conda
+bash annotate_family.sh -o OUTDIR --gene_name GENE [--taxonomy-year 2025] [--manual FIX.tsv]
+```
+
+1. `scripts/genome_taxonomy.py` gets each genome's NCBI taxid, from
+   `genomes_cache/` or `datasets summary genome`. It then looks up the
+   species taxid and lineage (`datasets summary taxonomy`) and writes
+   `OUTDIR/taxonomy/genome_taxonomy.tsv`.
+2. `scripts/clootl_family.R` matches each genome to clootl and writes
+   `OUTDIR/taxonomy/genome_family.tsv`. It tries these layers in order, and
+   the first hit wins:
+   - the NCBI species taxid in clootl's OTT sources;
+   - the exact species name;
+   - an H&M, BirdLife or IOC synonym;
+   - `--manual` (a two-column TSV: NCBI name, then clootl name);
+   - the genus, if it occurs in only one clootl family (family only).
+
+   `clootl_match_layer` records which layer matched. A species not in
+   clootl, such as an extinct one, gets `none`.
+3. `scripts/annotate_family.py` appends five columns to
+   `all_species_<GENE>_summary.tsv`, every `sorted/*/*/*.summary.tsv` and
+   `sorted/locus_index.tsv`: `clootl_order`, `clootl_family`,
+   `clootl_family_common`, `clootl_sci_name` and `clootl_match_layer`.
+   Running it again replaces these columns rather than adding them twice.
+   Run it again after any rerun of `sort_sequences.py`, which writes the
+   sorted tables without them.
+
+`genome_family.tsv` also keeps NCBI's family for comparison. The two often
+differ because the taxonomies differ, for example Psittaculidae (clootl)
+versus Psittacidae (NCBI).
+
+**Tested on 2,003 bird assemblies:**
+- 1,827 matched by taxid, 123 by name, 23 by synonym, 1 by a manual fix and
+  28 by genus only.
+- One was not matched: the extinct moa *Anomalopteryx didiformis*.
+- The run took about 40 s.

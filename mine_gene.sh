@@ -47,6 +47,9 @@
 #   --maxintron INT                default 200000
 #   --merge-dist INT               default 5000
 #   --complete-frac FLOAT          default 0.8
+#   --download-method M            [fork] datasets (default; NCBI Datasets CLI, falls back
+#                                   to curl if it is missing or fails) or curl (original
+#                                   FTP download)
 #   --clean-tmp                    delete tmp/ and the genome index when done
 #   --skip-permissive-pass         run only the fast, default-settings miniprot
 #                                   pass. Faster, but will miss a secondary
@@ -86,6 +89,7 @@ MERGE_DIST=5000
 MINIPROT_ARGS=""
 DEDUP_PREFER_INTACT=0
 COMPLETE_FRAC=0.8
+DOWNLOAD_METHOD=datasets
 CLEAN_TMP=0
 SKIP_PERMISSIVE_PASS=0
 
@@ -109,6 +113,7 @@ while [[ $# -gt 0 ]]; do
         --dedup-prefer-intact) DEDUP_PREFER_INTACT=1; shift 1 ;;
         --complete-frac) COMPLETE_FRAC="$2"; shift 2 ;;
         --clean-tmp) CLEAN_TMP=1; shift 1 ;;
+        --download-method) DOWNLOAD_METHOD="$2"; shift 2 ;;
         --skip-permissive-pass) SKIP_PERMISSIVE_PASS=1; shift 1 ;;
         -h|--help) usage ;;
         *) echo "Unknown option: $1" >&2; usage ;;
@@ -146,7 +151,7 @@ GENOME_CACHE="${OUTDIR}/genomes_cache"
 mkdir -p "$GENOME_CACHE"
 
 if [[ -n "$ACCESSION" ]]; then
-    RESOLVED=$(bash "${SCRIPT_DIR}/scripts/download_genome.sh" "$ACCESSION" "$GENOME_CACHE")
+    RESOLVED=$(bash "${SCRIPT_DIR}/scripts/download_genome.sh" "$ACCESSION" "$GENOME_CACHE" "$DOWNLOAD_METHOD")
     RESOLVED_SPECIES=$(echo "$RESOLVED" | sed -n '1p')
     RESOLVED_GENOME=$(echo "$RESOLVED" | sed -n '2p')
     [[ -z "$SPECIES" ]] && SPECIES="$RESOLVED_SPECIES"
