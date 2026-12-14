@@ -50,6 +50,9 @@
 #   --download-method M            [fork] datasets (default; NCBI Datasets CLI, falls back
 #                                   to curl if it is missing or fails) or curl (original
 #                                   FTP download)
+#   --region-flank INT             [fork] save each locus's genomic region (gene span +- INT bp)
+#                                   from the local genome, with an assembly-gap table [5000];
+#                                   0 = off (scripts/extract_regions.py)
 #   --iupac-manual FILE            [fork] TSV gene_id, cds_pos, base, evidence: bases for
 #                                   heterozygous IUPAC sites (e.g. from RNA-seq), see
 #                                   scripts/resolve_ambiguity.py
@@ -94,6 +97,7 @@ DEDUP_PREFER_INTACT=0
 COMPLETE_FRAC=0.8
 DOWNLOAD_METHOD=datasets
 IUPAC_MANUAL=""
+REGION_FLANK=5000
 CLEAN_TMP=0
 SKIP_PERMISSIVE_PASS=0
 
@@ -119,6 +123,7 @@ while [[ $# -gt 0 ]]; do
         --clean-tmp) CLEAN_TMP=1; shift 1 ;;
         --download-method) DOWNLOAD_METHOD="$2"; shift 2 ;;
         --iupac-manual) IUPAC_MANUAL="$2"; shift 2 ;;
+        --region-flank) REGION_FLANK="$2"; shift 2 ;;
         --skip-permissive-pass) SKIP_PERMISSIVE_PASS=1; shift 1 ;;
         -h|--help) usage ;;
         *) echo "Unknown option: $1" >&2; usage ;;
@@ -277,6 +282,12 @@ python3 "${SCRIPT_DIR}/scripts/assess_tiers.py" \
 log "Resolving heterozygous IUPAC sites in otherwise synth-ready loci"
 python3 "${SCRIPT_DIR}/scripts/resolve_ambiguity.py" "${SPDIR}/${LABEL}.${GENE_NAME}" \
     ${IUPAC_MANUAL:+--manual "$IUPAC_MANUAL"}
+
+if [[ "$REGION_FLANK" -gt 0 ]]; then
+    log "Saving genomic regions (gene span +- ${REGION_FLANK} bp) and assembly-gap table"
+    python3 "${SCRIPT_DIR}/scripts/extract_regions.py" "${SPDIR}/${LABEL}.${GENE_NAME}" \
+        "$GENOME_FA" "$RAW_GFF" --flank "$REGION_FLANK"
+fi
 
 if [[ "$CLEAN_TMP" -eq 1 ]]; then
     log "Cleaning up tmp/ (genome index is kept in genomes_cache/ for reuse across genes)"

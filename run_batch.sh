@@ -64,5 +64,19 @@ for f in "$OUTDIR/$GENE_NAME"/*/*."$GENE_NAME".summary.tsv; do
 done
 echo "[batch] Combined summary: $OUT_COMBINED" >&2
 
+# [fork] genomic regions saved per genome by scripts/extract_regions.py (mine_gene.sh --region-flank)
+if ls "$OUTDIR/$GENE_NAME"/*/*."$GENE_NAME".regions.tsv >/dev/null 2>&1; then
+    RDIR="${OUTDIR}/regions"
+    mkdir -p "$RDIR"
+    cat "$OUTDIR/$GENE_NAME"/*/*."$GENE_NAME".regions.plus.fa > "${RDIR}/all_loci_region.plus.fa"
+    cat "$OUTDIR/$GENE_NAME"/*/*."$GENE_NAME".regions.gene_oriented.fa > "${RDIR}/all_loci_region.gene_oriented.fa"
+    first=1
+    for f in "$OUTDIR/$GENE_NAME"/*/*."$GENE_NAME".regions.tsv; do
+        if [[ "$first" -eq 1 ]]; then cat "$f" > "${RDIR}/regions.tsv"; first=0
+        else tail -n +2 "$f" >> "${RDIR}/regions.tsv"; fi
+    done
+    echo "[batch] Combined regions: ${RDIR}/" >&2
+fi
+
 echo "[batch] Sorting sequences by functional call / tier into ${OUTDIR}/sorted/" >&2
 python3 "${SCRIPT_DIR}/scripts/sort_sequences.py" "$OUTDIR" "$GENE_NAME"

@@ -224,6 +224,9 @@ mine_gene.sh --reference_proteins FILE --reference_alignment FILE \
   --dedup-prefer-intact     [fork] per locus, prefer an intact model
                             (no internal stop / frameshift) >= 90% as long
                             as the longest model, over the best-scoring one
+  --region-flank INT        [fork] save each locus's genomic region (gene
+                            span +- INT bp) from the local genome, with an
+                            assembly-gap table [5000]; 0 = off
   --iupac-manual FILE       [fork] TSV gene_id, cds_pos, base, evidence:
                             bases for heterozygous IUPAC sites (e.g. from
                             RNA-seq); see scripts/resolve_ambiguity.py
@@ -583,6 +586,21 @@ The script recovers these loci; N runs are never recovered.
   heterozygous codes. 2 had only synonymous sites and became `synth_ready`;
   9 became `synth_ready_heterozygous`, with 15 amino-acid-changing sites
   between them.
+
+**Genomic regions** (`scripts/extract_regions.py`, run by `mine_gene.sh`
+unless `--region-flank 0`). While the genome is still on disk, the region
+of every final locus (gene span ± 5 kb by default, clipped at contig ends)
+is saved. This lets you inspect assembly gaps and neighbouring sequence
+after the genome is deleted, without re-downloading anything.
+- `<prefix>.regions.plus.fa`: the region as on the contig.
+- `<prefix>.regions.gene_oriented.fa`: reverse-complemented for − strand
+  genes, so it reads 5'→3' along the gene.
+- `<prefix>.regions.tsv`: coordinates, clipping, and assembly gaps (N runs)
+  per locus: the exons hit (numbered 5'→3'), gap bp in exons, gap runs and
+  bp in introns, and gap runs in the flanks.
+- `run_batch.sh` concatenates these into `OUTDIR/regions/`.
+- **Tested:** identical to the same regions fetched from NCBI nuccore, for
+  sequence and every gap column.
 
 **Sorted output** (`scripts/sort_sequences.py`, run automatically by
 `run_batch.sh`). The tiers and the original `functional_call` are kept in

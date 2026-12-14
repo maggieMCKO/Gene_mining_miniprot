@@ -36,6 +36,9 @@ Changes relative to MaximePolicarpo/Gene_mining_miniprot @ 2ec3b67.
   site go to the new tier `synth_ready_heterozygous`, which `sort_sequences.py` writes and pools into
   `asr_usable`. New summary columns: `tier_assess`, `n_iupac_sites`, `n_iupac_nonsyn`,
   `n_iupac_unresolved` and `iupac_sites`.
+- `scripts/extract_regions.py` (run by `mine_gene.sh`; option `--region-flank`, default 5000, 0 = off): saves
+  each locus's genomic region (gene span ± flank) from the local genome as `<prefix>.regions.{plus,gene_oriented}.fa`
+  plus an assembly-gap table `<prefix>.regions.tsv`. `run_batch.sh` combines them into `OUTDIR/regions/`.
 
 ### Changed
 - `assess_tiers.py`: `n_X` counts B, Z and J as well as X; Biopython gives these for some ambiguity codes.
